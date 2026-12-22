@@ -1,0 +1,35 @@
+name: cilium-knock-controller
+services:
+  knock-controller:
+    build: ../..
+    restart: unless-stopped
+    user: "65532:65532"
+    stop_grace_period: 15s
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      KUBECONFIG: /run/kube/kubeconfig
+      POD_NAMESPACE: ${POD_NAMESPACE:-default}
+      GATEWAY_CLASS: ${GATEWAY_CLASS:-protected}
+      KNOCK_PROXY_SECRET: ${KNOCK_PROXY_SECRET:?Set the shared authorization proxy secret in .env}
+      KNOCK_XFF_MODE: ${KNOCK_XFF_MODE:-append}
+      KNOCK_TRUSTED_GATEWAY_IPS: ${KNOCK_TRUSTED_GATEWAY_IPS:-}
+      KNOCK_ALWAYS_ALLOWED_CIDRS: ${KNOCK_ALWAYS_ALLOWED_CIDRS:-}
+      KNOCK_GRANT_DURATIONS: ${KNOCK_GRANT_DURATIONS:-}
+      KNOCK_REDIRECT_URLS: ${KNOCK_REDIRECT_URLS:-}
+    volumes:
+      - type: bind
+        source: ${KNOCK_KUBE_DIR:?Set the directory containing the controller kubeconfig}
+        target: /run/kube
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "/controller", "--healthcheck"]
+      interval: 10s
+      start_period: 10s
+      timeout: 5s
+      retries: 3

@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "cilium-knock-controller.fullname" . }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "cilium-knock-controller.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "cilium-knock-controller.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cilium-knock-controller.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "cilium-knock-controller.fullname" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: {{ include "cilium-knock-controller.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # Namespace of the knock-grants ConfigMap.
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: GATEWAY_CLASS
+              value: {{ required "config.gatewayClass is required" .Values.config.gatewayClass | quote }}
+            - name: KNOCK_PROXY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "existingSecret is required" .Values.existingSecret | quote }}
+                  key: secret
+            - name: KNOCK_TRUSTED_GATEWAY_IPS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "existingSecret is required" .Values.existingSecret | quote }}
+                  key: gatewayCIDRs
+                  optional: true
+            {{- with .Values.config.xffMode }}
+            - name: KNOCK_XFF_MODE
+              value: {{ . | quote }}
+            {{- end }}
+            - name: KNOCK_ALWAYS_ALLOWED_CIDRS
+              value: {{ join "," .Values.config.alwaysAllowedCIDRs | quote }}
+            - name: KNOCK_GRANT_DURATIONS
+              value: {{ join "," .Values.config.grantDurations | quote }}
+            {{- with .Values.config.redirectURLs }}
+            - name: KNOCK_REDIRECT_URLS
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

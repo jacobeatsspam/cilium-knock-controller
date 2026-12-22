@@ -1,0 +1,4 @@
+knock-authentik	192.0.2.10	cilium
+app-authentik	192.0.2.11	protected
+knock-kanidm	192.0.2.12	cilium
+app-kanidm	192.0.2.13	protected

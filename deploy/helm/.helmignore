@@ -1,0 +1,11 @@
+.git/
+.env*
+*.secret.yaml
+secrets/
+.kube/
+kubeconfig*
+*.key
+*.crt
+*.tgz
+*.swp
+*.tmp

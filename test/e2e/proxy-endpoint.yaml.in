@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: NAME-proxy
+spec:
+  ports:
+    - name: http
+      port: 4180
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: NAME-proxy
+  labels:
+    kubernetes.io/service-name: NAME-proxy
+    endpointslice.kubernetes.io/managed-by: knock-e2e
+addressType: IPv4
+ports:
+  - name: http
+    protocol: TCP
+    port: 4180
+endpoints:
+  - addresses:
+      - PROXY_IP
+    conditions:
+      ready: true

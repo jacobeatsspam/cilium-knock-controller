@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     role="img" aria-labelledby="title desc" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="title">Cilium Knock Controller</title>
+  <desc id="desc">A green arched door with a hexagonal brass knocker around a keyhole. Three marks on each side signal a knock.</desc>
+
+  <path fill="#40bd94" d="M40 228V106a88 88 0 0 1 176 0v122a10 10 0 0 1-10 10H50a10 10 0 0 1-10-10Z"/>
+  <path fill="#123e39" d="M52 238V106a76 76 0 0 1 152 0v132Z"/>
+  <path stroke="#97e9c4" stroke-width="10" stroke-linecap="butt" d="M67 238V106a61 61 0 0 1 122 0v132"/>
+
+  <path stroke="#f3a325" stroke-width="12" d="m13 105 11 7M9 137h13m-9 32 11-7m219-57-11 7m15 25h-13m9 32-11-7"/>
+
+  <g stroke-width="15">
+    <path stroke="#ffbc39" d="M90 120v46l38 22 38-22v-46"/>
+    <path stroke="#ffe29a" d="m90 120 38-22 38 22"/>
+  </g>
+  <circle cx="128" cy="94" r="25" fill="#ffbc39" stroke="#123e39" stroke-width="8"/>
+  <circle cx="128" cy="90" r="15" fill="#ffe29a"/>
+  <path fill="#ffcc60" d="M121 146a12 12 0 1 1 14 0l4 15h-22Z"/>
+</svg>

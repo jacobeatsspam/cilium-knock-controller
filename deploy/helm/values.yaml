@@ -1,0 +1,26 @@
+# Set this to the release name to use that name without a chart prefix.
+nameOverride: ''
+image:
+  repository: ghcr.io/jacobeatsspam/cilium-knock-controller
+  # Defaults to the chart's appVersion.
+  tag: ''
+  pullPolicy: Always
+imagePullSecrets: []
+
+# Keys: secret (required) and gatewayCIDRs (optional).
+existingSecret: knock-proxy-auth
+config:
+  gatewayClass: protected
+  # Match the class's parametersRef. Defaults to the class name and release namespace.
+  gatewayClassConfigName: ''
+  gatewayClassConfigNamespace: ''
+  # Empty defaults to append. client-only requires the gateway to overwrite X-Forwarded-For.
+  xffMode: ''
+  alwaysAllowedCIDRs: []
+  grantDurations: []
+  redirectURLs: {}
+extraEnv: []
+service:
+  type: ClusterIP
+  port: 8080
+resources: {}

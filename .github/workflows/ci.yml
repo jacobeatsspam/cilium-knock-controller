@@ -1,0 +1,194 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  # Keep the lock through the Pages deployment, including on reruns.
+  group: ${{ github.event_name == 'push' && github.repository == 'jacobeatsspam/cilium-knock-controller' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'knock-publication' || github.run_id }}
+  queue: max
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - &checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - &go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - run: make test
+
+      - name: Check controller version without cluster configuration
+        run: |
+          make build
+          actual=$(bin/cilium-knock-controller --version)
+          test "$actual" = 'cilium-knock-controller dev (commit unknown)'
+          make build VERSION=1.0.0 REVISION="$GITHUB_SHA"
+          actual=$(bin/cilium-knock-controller --version)
+          test "$actual" = "cilium-knock-controller 1.0.0 (commit $GITHUB_SHA)"
+
+      - name: Upload unit test coverage
+        if: runner.arch == 'X64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: error
+          overwrite: true
+
+      - run: bash test/deployment.sh
+      - run: bash test/publication.sh
+
+  candidate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.event.outputs.version }}
+      id: ${{ steps.restore.outputs.id || steps.upload.outputs.artifact-id }}
+    steps:
+      - *checkout
+      - *go
+      - id: event
+        name: Validate release tag
+        env:
+          CREATED: ${{ github.event.created }}
+        run: |
+          version=dev
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v* && "${{ github.event.deleted }}" != true ]]; then
+            if [[ "$CREATED" != true || ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo 'Expected a new vMAJOR.MINOR.PATCH tag' >&2
+              exit 1
+            fi
+            version=${GITHUB_REF_NAME#v}
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - id: restore
+        if: github.run_attempt > 1
+        run: bash .github/scripts/restore.sh retry
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: docker/setup-buildx-action@v4.4.1
+        if: steps.restore.outputs.id == ''
+      - if: steps.restore.outputs.id == '' && steps.event.outputs.version != 'dev'
+        uses: oras-project/setup-oras@v2.0.5
+        with:
+          version: 1.3.0
+      - name: Build both platforms and package the release
+        if: steps.restore.outputs.id == ''
+        env:
+          VERSION: ${{ steps.event.outputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          make candidate
+          if [[ "$VERSION" != dev ]]; then bash .github/scripts/package.sh; fi
+          tar -cf candidate.tar -C dist candidate
+      - id: upload
+        if: steps.restore.outputs.id == ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: candidate
+          path: candidate.tar
+          if-no-files-found: error
+          retention-days: 31
+
+  e2e:
+    needs: candidate
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, suite: gateway}
+          - {runner: ubuntu-24.04-arm, suite: gateway}
+          - {runner: ubuntu-24.04, suite: providers-form}
+          - {runner: ubuntu-24.04, suite: providers, authentik: "2026.5.6"}
+    runs-on: ${{ matrix.runner }}
+    env: &identity
+      CANDIDATE_ID: ${{ needs.candidate.outputs.id }}
+      VERSION: ${{ needs.candidate.outputs.version }}
+      REVISION: ${{ github.sha }}
+    steps:
+      - *checkout
+      - *go
+      - &restore
+        name: Verify and unpack the original candidate
+        run: bash .github/scripts/restore.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install native test tools
+        run: |
+          go install sigs.k8s.io/kind@v0.33.0
+          if ! command -v skopeo; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+      - run: make e2e SUITE=${{ matrix.suite }}
+        env:
+          CANDIDATE: ${{ github.workspace }}/dist/candidate
+          E2E_AUTHENTIK_VERSION: ${{ matrix.authentik }}
+
+  registry:
+    needs: [test, candidate, e2e]
+    if: >-
+      github.repository == 'jacobeatsspam/cilium-knock-controller' &&
+      github.event_name == 'push' && !github.event.deleted &&
+      (github.ref == 'refs/heads/main' ||
+       (github.event.created && startsWith(github.ref, 'refs/tags/v') && needs.candidate.outputs.version != 'dev'))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    env: *identity
+    steps:
+      - *checkout
+      - *restore
+      - &oras
+        uses: oras-project/setup-oras@v2.0.5
+        with:
+          version: 1.3.0
+      - &login
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: bash .github/scripts/publish.sh registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release:
+    needs: [candidate, registry]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      packages: read
+    env: *identity
+    steps:
+      - *checkout
+      - *restore
+      - *oras
+      - *login
+      - run: bash .github/scripts/publish.sh release
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  helm-pages:
+    needs: release
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/helm-pages.yml

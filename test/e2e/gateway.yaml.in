@@ -1,0 +1,31 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: NAME
+spec:
+  gatewayClassName: CLASS
+  addresses:
+    - type: IPAddress
+      value: VIP
+  listeners:
+    - name: https
+      hostname: NAME.test
+      protocol: HTTPS
+      port: 443
+      tls:
+        certificateRefs:
+          - name: test-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: NAME
+spec:
+  parentRefs:
+    - name: NAME
+  hostnames:
+    - NAME.test
+  rules:
+    - backendRefs:
+        - name: echo
+          port: 8080

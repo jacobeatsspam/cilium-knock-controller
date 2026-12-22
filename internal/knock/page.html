@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if eq .State "form"}}Request access{{else if eq .State "renew"}}Renew access{{else if eq .State "granted"}}Access granted{{else if eq .State "revoke"}}Revoke access{{else}}Access pending{{end}} · Network access</title>
+  <link rel="stylesheet" href="/knock.css">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/logo.svg" width="32" height="32" alt="">
+      Network access
+      {{with .Domain}}<span class="domain">{{.}}</span>{{end}}
+    </header>
+    <section aria-labelledby="title">
+      {{if eq .State "form" "renew"}}
+      {{if eq .State "renew"}}
+      <h1 id="title">Renew access</h1>
+      <p>Renew this grant for its original duration starting now.</p>
+      {{else}}
+      <h1 id="title">Request access</h1>
+      <p>{{if .Durations}}Choose how long this IP address can access protected services.{{else}}Grant this IP address access to protected services for 14 days.{{end}}</p>
+      {{end}}
+      <dl>
+        <div><dt>IP address</dt><dd><code>{{.IP}}</code></dd></div>
+        {{if eq .State "renew"}}<div><dt>Expires</dt><dd><time datetime="{{.At}}">{{.UTC}}</time></dd></div>{{end}}
+      </dl>
+      <form method="post" action="/">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        {{if eq .State "renew"}}
+        <input type="hidden" name="action" value="renew">
+        <button type="submit" class="primary">{{if .Domain}}Renew and continue{{else}}Renew access{{end}} <span aria-hidden="true">→</span></button>
+        {{else}}
+        {{if .Durations}}
+        <label for="duration">Allow access for</label>
+        <select id="duration" name="duration" required>
+          {{range .Durations}}<option value="{{.String}}">{{.Label}}</option>{{end}}
+        </select>
+        {{else}}
+        <input type="hidden" name="action" value="grant">
+        {{end}}
+        <button type="submit" class="primary">Grant access <span aria-hidden="true">→</span></button>
+        {{end}}
+      </form>
+      <a class="manage-link" href="/revoke">Manage my grants</a>
+      {{else if eq .State "granted"}}
+      <div class="seal" aria-hidden="true"><span></span></div>
+      <h1 id="title" tabindex="-1">Access granted</h1>
+      <p id="intro">Your grant is recorded. Access begins when the gateways apply the update.</p>
+      <div id="grant">
+        <dl>
+          <div><dt>IP address</dt><dd><code>{{.IP}}</code></dd></div>
+          <div><dt>Expires</dt><dd><time datetime="{{.At}}">{{.UTC}}</time></dd></div>
+        </dl>
+        <a class="manage-link" href="/revoke">Manage my grants</a>
+      </div>
+      {{else if eq .State "revoke"}}
+      <h1 id="title" tabindex="-1">Revoke access</h1>
+      {{if .Grants}}
+      <p>Choose one of your temporary grants. Anyone else with a grant for that address keeps theirs.</p>
+      <form method="post" action="/revoke">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label for="ip">IP address and expiry</label>
+        <select id="ip" name="ip" required>
+          {{range $ip, $expiry := .Grants}}<option value="{{$ip}}">{{$ip}} · {{$expiry.Format "2 Jan 2006, 15:04:05 UTC"}}</option>{{end}}
+        </select>
+        <button type="submit" class="primary">Revoke selected grant</button>
+      </form>
+      {{else}}
+      <p>You have no active grants to revoke.</p>
+      {{end}}
+      <a class="manage-link" href="/">Back to knock page</a>
+      {{else}}
+      <h1 id="title">Access pending</h1>
+      <p>The controller could not publish your grant. Try again in a moment.</p>
+      <a class="primary" href="/">Try again <span aria-hidden="true">→</span></a>
+      {{end}}
+    </section>
+  </main>
+</body>
+</html>

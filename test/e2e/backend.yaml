@@ -1,0 +1,56 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: test-listeners
+spec:
+  blocks:
+    - start: 192.0.2.10
+      stop: 192.0.2.11
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: echo
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      location / {
+        return 200 "$host $http_x_forwarded_for\n";
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28.0-alpine
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: config
+          configMap:
+            name: echo
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+spec:
+  selector:
+    app: echo
+  ports:
+    - port: 8080

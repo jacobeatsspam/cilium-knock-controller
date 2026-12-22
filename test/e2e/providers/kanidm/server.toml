@@ -1,0 +1,7 @@
+version = "2"
+domain = "idp-kanidm.test"
+origin = "https://idp-kanidm.test"
+bindaddress = "0.0.0.0:443"
+db_path = "/data/kanidm.db"
+tls_chain = "/data/chain.pem"
+tls_key = "/data/key.pem"

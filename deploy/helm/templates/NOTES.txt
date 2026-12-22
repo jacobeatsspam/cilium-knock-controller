@@ -1,0 +1,5 @@
+Check the rollout:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "cilium-knock-controller.fullname" . }}
+
+Point the authorization proxy at http://{{ include "cilium-knock-controller.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}.

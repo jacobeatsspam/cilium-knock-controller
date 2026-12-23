@@ -179,9 +179,6 @@ these artifacts for each release.
 | Helm chart | `oci://ghcr.io/jacobeatsspam/cilium-knock-controller/helm`, [Helm repository](https://jacobeatsspam.github.io/cilium-knock-controller/) or [GitHub Releases](https://github.com/jacobeatsspam/cilium-knock-controller/releases) |
 | Docker image | `ghcr.io/jacobeatsspam/cilium-knock-controller` for Linux AMD64 and ARM64 |
 
-When upgrading from 0.1.3, remove the `/docker` suffix from image overrides.
-The [OCI chart path](deploy/helm/README.md) stays the same.
-
 To verify a standalone download, run this in an empty directory. Replace
 `1.2.3` with the release version and choose `amd64` or `arm64`.
 

@@ -102,3 +102,18 @@ sed -i "s/sha256:conflict/sha256:$hash/" releases.json
 bash "$script" release
 bash "$script" release
 printf '%s\n' cilium-knock-controller-1.2.3{-linux-amd64,-linux-arm64,.tgz} published | diff -u - writes
+
+# Only an explicit prune may publish an empty catalog.
+root=${script%/.github/scripts/publish.sh}
+ln -s "$root/internal" internal
+ln -s "$root/.github" .github
+curl() {
+	printf '%s\n' 'entries: {cilium-knock-controller: [{version: 0.1.3, digest: old, urls: [old.tgz]}]}' >"${!#}"
+}
+export -f curl
+export GITHUB_REF_TYPE=branch
+if PRUNE=false bash .github/scripts/catalog.sh <<<'[]'; then exit 1; fi
+mv dist/site refused
+PRUNE=true bash .github/scripts/catalog.sh <<<'[]'
+yq -e '.entries | length == 0' dist/site/index.yaml
+if grep -Fq '.tgz' dist/site/index.html; then exit 1; fi

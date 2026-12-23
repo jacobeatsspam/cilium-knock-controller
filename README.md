@@ -170,7 +170,7 @@ Cilium 1.20.5 and Gateway API 1.6.3. CI does not test earlier Cilium versions.
 
 ### Images and releases
 
-After the tests pass, the [CI workflow](.github/workflows/cicd.yml) publishes
+After the tests pass, the [CI workflow](.github/workflows/ci.yml) publishes
 these artifacts for each release.
 
 | Artifact | Download |
@@ -180,8 +180,7 @@ these artifacts for each release.
 | Docker image | `ghcr.io/jacobeatsspam/cilium-knock-controller` for Linux AMD64 and ARM64 |
 
 When upgrading from 0.1.3, remove the `/docker` suffix from image overrides.
-The [OCI chart path](deploy/helm/README.md) stays the same. Existing releases
-keep their original image references.
+The [OCI chart path](deploy/helm/README.md) stays the same.
 
 To verify a standalone download, run this in an empty directory. Replace
 `1.2.3` with the release version and choose `amd64` or `arm64`.
@@ -215,6 +214,8 @@ Use a new version if the original artifact expired or the contents changed.
 To refresh just the Helm repository, run **Helm catalog** from `main`.
 It checks each published chart against its release checksum and preserves
 the versions and digests in the live index.
+After intentionally deleting releases, select **prune** on that manual run
+to remove their charts from Pages. This can publish an empty Helm repository.
 
 Protect release tags against changes. Allow 31 days of artifact retention,
 enable GitHub Actions as the Pages source, and allow the `github-pages`

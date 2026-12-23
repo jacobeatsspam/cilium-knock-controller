@@ -2,6 +2,11 @@ name: Helm catalog
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      prune:
+        description: Remove charts without a published GitHub release, even if the repository becomes empty
+        type: boolean
+        default: false
 permissions: {}
 concurrency:
   # The caller holds knock-publication for tag pushes.
@@ -26,6 +31,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PRUNE: ${{ github.event_name == 'workflow_dispatch' && inputs.prune }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | bash .github/scripts/catalog.sh
       - uses: actions/upload-pages-artifact@v5.0.1
